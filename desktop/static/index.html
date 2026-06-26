@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Status Light</title>
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: #0a0a0a;
+  color: #fff;
+  min-height: 100vh;
+  overflow: hidden;
+}
+.container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 40px;
+  transition: background 1s ease;
+}
+.status-ring {
+  width: 280px;
+  height: 280px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  transition: box-shadow 1s ease, border-color 1s ease;
+  border: 2px solid rgba(255,255,255,0.15);
+}
+.status-ring-inner {
+  width: 200px;
+  height: 200px;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.8s ease, box-shadow 0.8s ease;
+}
+.status-label {
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  transition: color 0.5s ease;
+}
+.status-desc {
+  font-size: 14px;
+  opacity: 0.7;
+  margin-top: 8px;
+  transition: color 0.5s ease;
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 50px;
+  justify-content: center;
+  max-width: 600px;
+}
+.btn {
+  padding: 12px 24px;
+  border: 2px solid rgba(255,255,255,0.15);
+  border-radius: 12px;
+  background: rgba(255,255,255,0.05);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  min-width: 100px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.btn:hover {
+  background: rgba(255,255,255,0.12);
+  border-color: rgba(255,255,255,0.3);
+  transform: translateY(-2px);
+}
+.btn:active { transform: translateY(0); }
+.btn.active {
+  border-color: var(--btn-color);
+  box-shadow: 0 0 20px var(--btn-color-alpha);
+}
+.btn-working { --btn-color: #00ff00; --btn-color-alpha: rgba(0,255,0,0.3); }
+.btn-done { --btn-color: #00ccff; --btn-color-alpha: rgba(0,204,255,0.3); }
+.btn-permission { --btn-color: #ffff00; --btn-color-alpha: rgba(255,255,0,0.3); }
+.btn-error { --btn-color: #ff0000; --btn-color-alpha: rgba(255,0,0,0.3); }
+.btn-thinking { --btn-color: #8000ff; --btn-color-alpha: rgba(128,0,255,0.3); }
+.btn-idle { --btn-color: #666; --btn-color-alpha: rgba(102,102,102,0.3); }
+
+.link-section {
+  margin-top: 30px;
+  padding: 14px 22px;
+  border-radius: 12px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.08);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.pill { display: inline-flex; align-items: center; gap: 6px; opacity: 0.85; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: #ff4444; box-shadow: 0 0 8px #ff4444; }
+.dot.on { background: #00ff66; box-shadow: 0 0 8px #00ff66; }
+.link-section input {
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 6px;
+  padding: 6px 10px;
+  color: #fff;
+  font-size: 13px;
+  width: 140px;
+}
+.link-section button {
+  background: rgba(255,255,255,0.1);
+  border: 1px solid rgba(255,255,255,0.2);
+  border-radius: 6px;
+  padding: 6px 12px;
+  color: #fff;
+  cursor: pointer;
+  font-size: 12px;
+}
+.link-section button:hover { background: rgba(255,255,255,0.2); }
+
+@keyframes breathe {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.05); opacity: 0.85; }
+}
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+.animate-breathe { animation: breathe 2s ease-in-out infinite; }
+.animate-blink { animation: blink 0.6s ease-in-out infinite; }
+
+.device-info {
+  font-size: 12px;
+  opacity: 0.4;
+  margin-top: 20px;
+  text-align: center;
+  line-height: 1.6;
+}
+</style>
+</head>
+<body>
+<div class="container" id="container">
+  <div class="status-ring" id="statusRing">
+    <div class="status-ring-inner" id="statusRingInner">
+      <div class="status-label" id="statusLabel">OFF</div>
+      <div class="status-desc" id="statusDesc">Waiting...</div>
+    </div>
+  </div>
+
+  <div class="controls" id="controls">
+    <button class="btn btn-working" onclick="setStatusAndSend('working')">Working</button>
+    <button class="btn btn-permission" onclick="setStatusAndSend('permission')">Permission</button>
+    <button class="btn btn-done" onclick="setStatusAndSend('done')">Done</button>
+    <button class="btn btn-error" onclick="setStatusAndSend('error')">Error</button>
+    <button class="btn btn-thinking" onclick="setStatusAndSend('thinking')">Thinking</button>
+    <button class="btn btn-idle" onclick="setStatusAndSend('idle')">Idle</button>
+  </div>
+
+  <div class="link-section">
+    <span class="pill"><span id="wifiDot" class="dot"></span>WiFi <span id="wifiStatus">off</span></span>
+    <span class="pill"><span id="bleDot" class="dot"></span>BLE <span id="bleStatus">off</span></span>
+    <input id="esp32IpInput" placeholder="192.168.x.x" />
+    <button onclick="setEsp32Ip()">Set IP</button>
+    <button onclick="scanEsp32()">Scan</button>
+  </div>
+
+  <div class="device-info">
+    AI Status Light v1.0 &middot; Desktop Server &middot; ESP32-S3 + SSD1306 OLED + WS2812 &middot; WiFi + BLE
+  </div>
+</div>
+
+<script>
+var currentStatus = 'idle';
+
+var COLORS = {
+  working: { bg: '#001a00', inner: '#003300', text: '#00ff00', desc: '#ccffcc' },
+  idle: { bg: '#1a1a2e', inner: '#0f0f1a', text: '#FFFFFF', desc: '#ccccff' },
+  done: { bg: '#003344', inner: '#001520', text: '#00ccff', desc: '#66ddff' },
+  permission: { bg: '#333300', inner: '#1a1a00', text: '#ffff00', desc: '#ffffcc' },
+  error: { bg: '#330000', inner: '#1a0000', text: '#ff0000', desc: '#ff6666' },
+  thinking: { bg: '#1a0033', inner: '#0d001a', text: '#8000ff', desc: '#cc99ff' },
+  busy: { bg: '#1a0f00', inner: '#0d0800', text: '#ffa500', desc: '#ffcc80' },
+  off: { bg: '#0a0a0a', inner: '#000000', text: '#888888', desc: '#666666' }
+};
+var LABELS = {
+  working: 'WORKING', idle: 'IDLE', done: 'DONE', permission: 'PERMISSION',
+  error: 'ERROR', thinking: 'THINKING', busy: 'BUSY', off: 'OFF'
+};
+var DESCS = {
+  working: 'Claude is working', idle: 'Waiting...', done: 'Task complete!',
+  permission: 'Waiting for you', error: 'Something went wrong',
+  thinking: 'Claude is thinking', busy: 'Busy', off: 'LED Off'
+};
+var ANIMATIONS = { working: 'breathe', permission: 'blink', error: 'blink' };
+
+function setStatus(status) {
+  currentStatus = status;
+  var c = COLORS[status] || COLORS.idle;
+  document.getElementById('container').style.background = c.bg;
+  var ring = document.getElementById('statusRing');
+  ring.style.borderColor = c.text;
+  ring.style.boxShadow = '0 0 60px ' + c.text + '44, 0 0 120px ' + c.text + '22';
+  document.getElementById('statusRingInner').style.background = c.inner;
+  var lbl = document.getElementById('statusLabel');
+  lbl.textContent = LABELS[status] || status.toUpperCase();
+  lbl.style.color = c.text;
+  var desc = document.getElementById('statusDesc');
+  desc.textContent = DESCS[status] || '';
+  desc.style.color = c.desc;
+
+  ring.classList.remove('animate-breathe', 'animate-blink');
+  var anim = ANIMATIONS[status];
+  if (anim) ring.classList.add('animate-' + anim);
+
+  document.querySelectorAll('.btn').forEach(function (b) { b.classList.remove('active'); });
+  var btn = document.querySelector('.btn-' + status);
+  if (btn) btn.classList.add('active');
+}
+
+function applyTransport(d) {
+  var wifiOn = !!d.esp32;
+  document.getElementById('wifiStatus').textContent = wifiOn ? d.esp32 : 'off';
+  document.getElementById('wifiDot').className = 'dot' + (wifiOn ? ' on' : '');
+  if (wifiOn) document.getElementById('esp32IpInput').value = d.esp32;
+  var bleOn = !!d.ble;
+  document.getElementById('bleStatus').textContent = bleOn ? 'connected' : 'off';
+  document.getElementById('bleDot').className = 'dot' + (bleOn ? ' on' : '');
+}
+
+function setStatusAndSend(status) {
+  setStatus(status);
+  fetch('/api/set/' + status, { method: 'POST' })
+    .then(function (r) { return r.json(); })
+    .catch(function () {});
+}
+
+function setEsp32Ip() {
+  var ip = document.getElementById('esp32IpInput').value.trim();
+  if (!ip) return;
+  fetch('/api/esp32/set-ip', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ip: ip })
+  }).then(refreshStatus).catch(function () {});
+}
+
+function scanEsp32() {
+  var w = document.getElementById('wifiStatus');
+  w.textContent = 'scanning...';
+  fetch('/api/esp32/scan')
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      w.textContent = d.found ? d.ip : 'off';
+      document.getElementById('wifiDot').className = 'dot' + (d.found ? ' on' : '');
+      if (d.found) document.getElementById('esp32IpInput').value = d.ip;
+    })
+    .catch(function () { w.textContent = 'scan failed'; });
+}
+
+function refreshStatus() {
+  return fetch('/api/status')
+    .then(function (r) { return r.json(); })
+    .then(function (d) { setStatus(d.status); applyTransport(d); })
+    .catch(function () {});
+}
+
+// Real-time push of status changes
+function connectWS() {
+  var proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  var ws = new WebSocket(proto + '//' + location.host + '/ws');
+  ws.onmessage = function (e) {
+    var data = JSON.parse(e.data);
+    if (data.type === 'status_update') setStatus(data.status);
+  };
+  ws.onclose = function () { setTimeout(connectWS, 1000); };
+}
+
+refreshStatus();
+connectWS();
+setInterval(refreshStatus, 3000);   // keep WiFi/BLE indicators live
+</script>
+</body>
+</html>

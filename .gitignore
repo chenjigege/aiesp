@@ -1,0 +1,15 @@
+# 本地设备配置（含 WiFi 密码）——从 config.example.py 复制后填写，不上传
+esp32/config.py
+
+# Python 缓存
+__pycache__/
+*.pyc
+*.pyo
+
+# Codex 旧版状态文件（未启用）
+.codex_status
+
+# 编辑器/系统
+.vscode/
+.DS_Store
+Thumbs.db
